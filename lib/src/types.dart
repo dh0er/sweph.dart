@@ -525,8 +525,8 @@ class HeliacalFlags extends AbstractFlag<HeliacalFlags> {
 /// House systems
 enum Hsys {
   B(66), // Alcabitus
-  Y(59), // APC houses
-  X(58), // Axial rotation system / Meridian system / Zariel
+  Y(89), // APC houses
+  X(88), // Axial rotation system / Meridian system / Zariel
   H(72), // Azimuthal or horizontal system
   C(67), // Campanus
   F(70), // Carter "Poli-Equatorial"

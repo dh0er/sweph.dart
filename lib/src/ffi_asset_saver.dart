@@ -31,13 +31,33 @@ class SwephAssetSaver extends AbstractAssetSaver<DynamicLibrary, Allocator> {
   }
 
   @override
-  Future<void> saveEpheFile(String destFile, Uint8List contents) async {
+  bool hasEpheFile(String destFile) {
+    // An empty file is the trace of a power loss while it was written.
+    final file = File('$epheFilesPath/$destFile');
+    return file.existsSync() && file.lengthSync() > 0;
+  }
+
+  @override
+  void saveEpheFileSync(String destFile, Uint8List contents) {
     _ensureDirectoryExists();
-    final destPath = File('$epheFilesPath/$destFile');
-    if (destPath.existsSync()) {
+    if (hasEpheFile(destFile)) {
       return;
     }
-    destPath.writeAsBytesSync(contents);
+    // Renamed when complete: an app that is killed while writing must not
+    // leave a cut-off file behind, which would never be written again.
+    final partFile = File('$epheFilesPath/$destFile.$pid.part');
+    try {
+      partFile.writeAsBytesSync(contents);
+      partFile.renameSync('$epheFilesPath/$destFile');
+    } catch (_) {
+      // A full disk: every try would leave another part file.
+      try {
+        partFile.deleteSync();
+      } on FileSystemException {
+        // It was not even created.
+      }
+      rethrow;
+    }
   }
 
   @override

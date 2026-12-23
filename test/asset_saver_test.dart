@@ -40,5 +40,13 @@ void main() {
     await saver.saveEpheAssets(assets, loader);
     expect(loader.loaded, [...assets, 'ephe/b.se1']);
     expect(File('$dir/b.se1').lengthSync(), 3);
+
+    // A file that cannot be saved is reported and leaves nothing behind.
+    Directory('$dir/c.se1').createSync();
+    expect(
+      () => saver.saveEpheFileSync('c.se1', Uint8List.fromList([1])),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(Directory(dir).listSync(), hasLength(3));
   });
 }

@@ -46,8 +46,18 @@ class SwephAssetSaver extends AbstractAssetSaver<DynamicLibrary, Allocator> {
     // Renamed when complete: an app that is killed while writing must not
     // leave a cut-off file behind, which would never be written again.
     final partFile = File('$epheFilesPath/$destFile.$pid.part');
-    partFile.writeAsBytesSync(contents);
-    partFile.renameSync('$epheFilesPath/$destFile');
+    try {
+      partFile.writeAsBytesSync(contents);
+      partFile.renameSync('$epheFilesPath/$destFile');
+    } catch (_) {
+      // A full disk: every try would leave another part file.
+      try {
+        partFile.deleteSync();
+      } on FileSystemException {
+        // It was not even created.
+      }
+      rethrow;
+    }
   }
 
   @override

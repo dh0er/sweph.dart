@@ -1,3 +1,12 @@
+## [Unreleased]
+* **Web / Wasm**:
+  * Fixed the in-memory file functions (`native/utils/mem_io.c`): reading the last bytes of a file failed ("Ephemeris file is damaged"), and a position behind the end was read out of bounds. A date in the last segment of an ephemeris file (10 January 2399 to 10 January 2400 with `sepl_18.se1`) crashed with `memory access out of bounds`, and with it every later calculation. `sweph.wasm` is rebuilt (`make wasm`, emscripten 4.0.3).
+  * `fgets` no longer writes one byte behind its buffer, and overwriting a file no longer makes the file list endless.
+* **Ephemeris files**:
+  * Bundled the planet and asteroid files for 3000 BCE to 3600 CE (`sepl*`, `seas*`) and the Moon file for 1200 to 1799 (`semo_12.se1`), from the Swiss Ephemeris distribution. `seas_18.se1` is now its current (2023) edition, like the other asteroid files.
+  * Files that are already stored are not loaded again by `Sweph.init`; native files are written completely or not at all.
+* Added `Sweph.addEpheFiles`, `Sweph.hasEpheFile` and `Sweph.reset`.
+
 ## [4.1.0+2.10.3]
 * **Web / Wasm Stack Upgrade**:
   * Raised minimum Dart SDK constraint to `^3.10.8` and upgraded `universal_ffi` to `^1.5.1` (with `wasm_ffi ^2.4.0`).

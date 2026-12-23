@@ -34,29 +34,32 @@ FILE* fOpen(const char* filename, const char* mode) {
   return NULL;
 }
 
+// Stores [contents] as the file [path]. Takes ownership of [contents] (a
+// malloc'ed block): it is kept, or freed when the file is not stored.
+//
+// Returns 1 when the file exists afterwards, else 0.
 int write_file(const char* path, char* contents, size_t len, int forceOverwrite) {
   File* file = (File*)fOpen(path, "");
   if (file != NULL) {
     if (!forceOverwrite) {
+      free(contents);
       return 1;
     }
+    free(file->buffer);
   } else {
-    file = (File*)malloc(sizeof(File));
+    file = strlen(path) < sizeof(file->name) ? (File*)malloc(sizeof(File)) : NULL;
     if (file == NULL) {
+      free(contents);
       return 0;
     }
-    file->buffer = NULL;
     strcpy(file->name, path);
+    file->next = files;
+    files = file;
   }
 
-  if (file->buffer != NULL) {
-    free(file->buffer);
-  }
   file->buffer = contents;
   file->size = len;
   file->cursor = 0;
-  file->next = files;
-  files = file;
 
   return 1;
 }
@@ -73,17 +76,27 @@ int fClose(FILE* stream) {
 
 int fSeek(FILE* stream, long int offset, int origin) {
   File* file = (File*)stream;
+  if (file == NULL) {
+    return -1;
+  }
+  long base = 0;
   switch (origin) {
   case SEEK_SET:
-    file->cursor = offset;
     break;
   case SEEK_CUR:
-    file->cursor += offset;
+    base = (long)file->cursor;
     break;
   case SEEK_END:
-    file->cursor = file->size - offset;
+    base = (long)file->size;
     break;
+  default:
+    return -1;
   }
+  if (base + offset < 0) {
+    return -1;
+  }
+  // As in C, a position behind the end is allowed: fRead then reads nothing.
+  file->cursor = (size_t)(base + offset);
   return 0;
 }
 
@@ -96,18 +109,16 @@ long fTell(FILE* stream) {
 }
 
 size_t fRead(void* ptr, size_t size, size_t count, FILE* stream) {
-  if (stream == NULL) {
-    return -1;
+  if (stream == NULL || size == 0) {
+    return 0;
   }
   File* file = (File*)stream;
-  char* buffer = (char*)ptr;
-  size_t readCount = 0;
-  while (count-- > 0 && file->size - file->cursor > size) {
-    memcpy(buffer, file->buffer + file->cursor, size);
-    buffer += size;
-    file->cursor += size;
-    readCount++;
-  }
+  const size_t available = file->cursor < file->size ? file->size - file->cursor : 0;
+  // Whole items only. The last one may end exactly at the end of the file.
+  const size_t readable = available / size;
+  const size_t readCount = count < readable ? count : readable;
+  memcpy(ptr, file->buffer + file->cursor, readCount * size);
+  file->cursor += readCount * size;
 
   return readCount;
 }
@@ -123,12 +134,12 @@ void fRewind(FILE* stream) {
 }
 
 char* fGets(char* str, int n, FILE* stream) {
-  if (stream == NULL) {
+  if (stream == NULL || n < 1) {
     return NULL;
   }
   File* file = (File*)stream;
   char* ptr = str;
-  while (n-- > 0 && file->cursor < file->size) {
+  while (--n > 0 && file->cursor < file->size) {
     char next = file->buffer[file->cursor++];
     *ptr++ = next;
     if (next == '\n') {

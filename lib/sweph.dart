@@ -61,12 +61,40 @@ class Sweph {
     _bindings = SwephBindings(_ffiHelper.library);
     if (epheAssets.isNotEmpty && assetLoader != null) {
       await _assetsaver.saveEpheAssets(epheAssets, assetLoader);
-      return _ffiHelper.safeUsing((Arena arena) {
-        _bindings.swe_set_ephe_path(
-          _assetsaver.epheFilesPath.toNativeString(arena),
-        );
-      });
+      _setEphePath();
     }
+  }
+
+  static void _setEphePath() {
+    _ffiHelper.safeUsing((Arena arena) {
+      _bindings.swe_set_ephe_path(
+        _assetsaver.epheFilesPath.toNativeString(arena),
+      );
+    });
+  }
+
+  /// Adds ephemeris files after [init], for example those of a rare century
+  /// that is loaded only when a date needs it.
+  ///
+  /// [files] maps file names (`sepl_12.se1`) to their contents. Files that are
+  /// there already stay as they are. Closes the open files, so the next
+  /// calculation uses the new ones.
+  static void addEpheFiles(Map<String, Uint8List> files) {
+    files.forEach(_assetsaver.saveEpheFileSync);
+    _setEphePath();
+  }
+
+  /// Whether the ephemeris file [fileName] was stored by [init] or
+  /// [addEpheFiles].
+  static bool hasEpheFile(String fileName) => _assetsaver.hasEpheFile(fileName);
+
+  /// Drops everything Swiss Ephemeris keeps between calls and opens the
+  /// ephemeris files again. For a calculation that ended inside the library
+  /// (a wasm trap), which can leave its state half written.
+  static void reset() {
+    _assetsaver.restoreStack();
+    _bindings.swe_close();
+    _setEphePath();
   }
 
   static void registerWith(registrar) {
